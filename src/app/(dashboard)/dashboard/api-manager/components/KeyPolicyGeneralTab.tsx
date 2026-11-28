@@ -58,6 +58,20 @@ export default function KeyPolicyGeneralTab() {
         />
       </div>
 
+      {/* Remote MCP access (mcp:connect) */}
+      <Card.Section className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-text-main">{t("mcpRemoteAccess")}</p>
+          <p className="text-xs text-text-muted">{t("mcpRemoteAccessDesc")}</p>
+        </div>
+        <Toggle
+          size="sm"
+          checked={formState.mcpConnectEnabled}
+          onChange={() => updateState((p) => ({ ...p, mcpConnectEnabled: !p.mcpConnectEnabled }))}
+          ariaLabel={t("mcpRemoteAccess")}
+        />
+      </Card.Section>
+
       {/* Self-service Visibility */}
       <SelfServicePermissions />
 

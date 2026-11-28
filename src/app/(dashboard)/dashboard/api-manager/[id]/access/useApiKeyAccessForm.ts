@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
 import { ALL_COMBOS_ACCESS_RULE } from "@/shared/constants/comboAccess";
 import { SELF_ACCOUNT_QUOTA_SCOPE, SELF_USAGE_SCOPE } from "@/shared/constants/selfServiceScopes";
+import { MCP_SCOPE_LIST } from "@/shared/constants/mcpScopes";
 import { hasProviderQuotaBypassScope } from "@/shared/constants/apiKeyPolicyScopes";
 import { mergeApiKeyPermissionScopes } from "@/app/(dashboard)/dashboard/api-manager/apiManagerScopes";
 import { buildModelAccessSavePayload } from "@/app/(dashboard)/dashboard/api-manager/apiManagerPageUtils";
@@ -165,6 +166,8 @@ export interface ApiKeyAccessFormState {
   scheduleTz: string;
   rateLimits: RateLimitEntry[];
   manageEnabled: boolean;
+  mcpConnectEnabled: boolean;
+  mcpToolScopes: string[];
   selfUsageEnabled: boolean;
   selfAccountQuotaEnabled: boolean;
   bypassProviderQuotaPolicyEnabled: boolean;
@@ -301,6 +304,10 @@ function initialScheduleState(apiKey: StoredApiKey) {
 function initialScopeState(apiKey: StoredApiKey) {
   return {
     manageEnabled: Array.isArray(apiKey?.scopes) && apiKey.scopes.includes("manage"),
+    mcpConnectEnabled: Array.isArray(apiKey?.scopes) && apiKey.scopes.includes("mcp:connect"),
+    mcpToolScopes: Array.isArray(apiKey?.scopes)
+      ? apiKey.scopes.filter((scope) => (MCP_SCOPE_LIST as readonly string[]).includes(scope))
+      : [],
     selfUsageEnabled: Array.isArray(apiKey?.scopes) && apiKey.scopes.includes(SELF_USAGE_SCOPE),
     selfAccountQuotaEnabled:
       Array.isArray(apiKey?.scopes) && apiKey.scopes.includes(SELF_ACCOUNT_QUOTA_SCOPE),
@@ -497,6 +504,8 @@ export function buildApiKeyAccessPayload(
   // Scopes
   const scopes = mergeApiKeyPermissionScopes(originalKey.scopes, {
     manageEnabled: formState.manageEnabled,
+    mcpConnectEnabled: formState.mcpConnectEnabled,
+    mcpToolScopes: formState.mcpToolScopes,
     selfUsageEnabled: formState.selfUsageEnabled,
     selfAccountQuotaEnabled: formState.selfAccountQuotaEnabled,
     bypassProviderQuotaPolicyEnabled: formState.bypassProviderQuotaPolicyEnabled,
@@ -640,6 +649,25 @@ function useScopeAndEndpointSetters(setFormState: FormStateSetter) {
     [setFormState]
   );
 
+  const setMcpConnectEnabled = useCallback(
+    (mcpConnectEnabled: boolean) => {
+      setFormState((prev) => ({ ...prev, mcpConnectEnabled }));
+    },
+    [setFormState]
+  );
+
+  const toggleMcpToolScope = useCallback(
+    (scope: string) => {
+      setFormState((prev) => ({
+        ...prev,
+        mcpToolScopes: prev.mcpToolScopes.includes(scope)
+          ? prev.mcpToolScopes.filter((s) => s !== scope)
+          : [...prev.mcpToolScopes, scope],
+      }));
+    },
+    [setFormState]
+  );
+
   const setSelfUsageEnabled = useCallback(
     (selfUsageEnabled: boolean) => {
       setFormState((prev) => ({
@@ -685,6 +713,8 @@ function useScopeAndEndpointSetters(setFormState: FormStateSetter) {
 
   return {
     setManageEnabled,
+    setMcpConnectEnabled,
+    toggleMcpToolScope,
     setSelfUsageEnabled,
     setSelfAccountQuotaEnabled,
     setAllowAllEndpoints,

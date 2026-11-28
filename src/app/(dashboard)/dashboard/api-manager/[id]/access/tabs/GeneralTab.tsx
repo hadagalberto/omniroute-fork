@@ -7,6 +7,7 @@ import Toggle from "@/shared/components/Toggle";
 import { useTranslations } from "next-intl";
 import { Checkbox, CheckboxGroup } from "@omniroute/ui-kit/checkbox";
 import Input from "@/shared/components/Input";
+import { MCP_SCOPE_LIST } from "@/shared/constants/mcpScopes";
 import { ENDPOINT_CATEGORIES } from "@/shared/constants/endpointCategories";
 import { toLocalDateTimeInputValue } from "@/app/(dashboard)/dashboard/api-manager/apiManagerPageUtils";
 import RoutingEntryLink from "@/shared/components/routing/RoutingEntryLink";
@@ -25,6 +26,8 @@ interface GeneralTabProps {
   setIsBanned: (isBanned: boolean) => void;
   setExpiresAt: (expiresAt: string) => void;
   setManageEnabled: (enabled: boolean) => void;
+  setMcpConnectEnabled: (enabled: boolean) => void;
+  toggleMcpToolScope: (scope: string) => void;
   setSelfUsageEnabled: (enabled: boolean) => void;
   setSelfAccountQuotaEnabled: (enabled: boolean) => void;
   setAllowAllEndpoints: (allowAll: boolean) => void;
@@ -198,6 +201,55 @@ function ManagementAccessToggle({
   );
 }
 
+function McpRemoteAccessToggle({
+  formState,
+  setMcpConnectEnabled,
+  toggleMcpToolScope,
+}: GeneralSectionProps<"setMcpConnectEnabled" | "toggleMcpToolScope">) {
+  const t = useTranslations("apiManager");
+
+  return (
+    <Card.Section className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-text-main">{t("mcpRemoteAccess")}</p>
+          <p className="text-xs text-text-muted">{t("mcpRemoteAccessDesc")}</p>
+        </div>
+        <Toggle
+          size="sm"
+          className="shrink-0"
+          checked={formState.mcpConnectEnabled}
+          onChange={() => setMcpConnectEnabled(!formState.mcpConnectEnabled)}
+          ariaLabel={t("mcpRemoteAccess")}
+        />
+      </div>
+      {formState.mcpConnectEnabled && (
+        <div className="flex flex-col gap-2" data-testid="mcp-tool-scopes">
+          <p className="text-xs text-text-muted">{t("mcpToolScopesDesc")}</p>
+          <div className="flex flex-wrap gap-2">
+            {MCP_SCOPE_LIST.map((scope) => {
+              const checked = formState.mcpToolScopes.includes(scope);
+              return (
+                <label
+                  key={scope}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-border bg-surface px-2 py-1 font-mono text-xs"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleMcpToolScope(scope)}
+                  />
+                  {scope}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Card.Section>
+  );
+}
+
 function SelfServiceVisibility({
   formState,
   setSelfUsageEnabled,
@@ -330,6 +382,8 @@ export default function GeneralTab({
   setIsBanned,
   setExpiresAt,
   setManageEnabled,
+  setMcpConnectEnabled,
+  toggleMcpToolScope,
   setSelfUsageEnabled,
   setSelfAccountQuotaEnabled,
   setAllowAllEndpoints,
@@ -350,6 +404,11 @@ export default function GeneralTab({
       <BanToggle formState={formState} setIsBanned={setIsBanned} />
       <ExpirationDateField formState={formState} setExpiresAt={setExpiresAt} />
       <ManagementAccessToggle formState={formState} setManageEnabled={setManageEnabled} />
+      <McpRemoteAccessToggle
+        formState={formState}
+        setMcpConnectEnabled={setMcpConnectEnabled}
+        toggleMcpToolScope={toggleMcpToolScope}
+      />
       <SelfServiceVisibility
         formState={formState}
         setSelfUsageEnabled={setSelfUsageEnabled}

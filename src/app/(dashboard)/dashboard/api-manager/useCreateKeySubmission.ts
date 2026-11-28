@@ -31,11 +31,12 @@ function canSubmitDraft(draft: CreateDraft, focusName: () => void, t: Translate)
 function policyWithQuickPermissions(draft: CreateDraft): KeyTemplatePolicy {
   const scopes = buildApiKeyCreateScopes({
     manageEnabled: draft.newKeyManageEnabled,
+    mcpConnectEnabled: draft.newKeyMcpConnectEnabled,
     selfUsageEnabled: draft.newKeySelfUsageEnabled,
     selfAccountQuotaEnabled: draft.newKeyAccountQuotaEnabled,
   });
   const customScopes = draft.draftCreatePolicy.key.scopes.filter(
-    (scope) => !["manage", "self:usage", "self:account-quota"].includes(scope)
+    (scope) => !["manage", "mcp:connect", "self:usage", "self:account-quota"].includes(scope)
   );
   return {
     ...draft.draftCreatePolicy,

@@ -162,6 +162,8 @@ export default function ApiManagerPageClient() {
     setNewKeyName,
     newKeyManageEnabled,
     setNewKeyManageEnabled,
+    newKeyMcpConnectEnabled,
+    setNewKeyMcpConnectEnabled,
     newKeySelfUsageEnabled,
     setNewKeySelfUsageEnabled,
     newKeyAccountQuotaEnabled,
@@ -1213,6 +1215,23 @@ export default function ApiManagerPageClient() {
                 setCreateKeyFormState((prev) => ({ ...prev, manageEnabled: checked }));
               }}
               ariaLabel={t("managementAccess")}
+            />
+          </div>
+          <div className="flex items-start justify-between gap-3 p-3 rounded-lg border border-border bg-surface/40">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium text-text-main">{t("mcpRemoteAccess")}</p>
+              <p className="text-xs text-text-muted">{t("mcpRemoteAccessDesc")}</p>
+            </div>
+            <Toggle
+              size="sm"
+              className="shrink-0"
+              checked={newKeyMcpConnectEnabled}
+              disabled={isSubmitting || loadingTemplatePolicy}
+              onChange={(checked) => {
+                setNewKeyMcpConnectEnabled(checked);
+                setCreateKeyFormState((prev) => ({ ...prev, mcpConnectEnabled: checked }));
+              }}
+              ariaLabel={t("mcpRemoteAccess")}
             />
           </div>
           <div className="flex flex-col gap-3 p-3 rounded-lg border border-border bg-surface/40">
