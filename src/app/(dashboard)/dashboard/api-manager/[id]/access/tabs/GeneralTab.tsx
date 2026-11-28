@@ -209,7 +209,7 @@ function McpRemoteAccessToggle({
   const t = useTranslations("apiManager");
 
   return (
-    <Card.Section className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 p-4 rounded-lg border border-border bg-surface/40">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <p className="text-sm font-medium text-text-main">{t("mcpRemoteAccess")}</p>
@@ -246,7 +246,7 @@ function McpRemoteAccessToggle({
           </div>
         </div>
       )}
-    </Card.Section>
+    </div>
   );
 }
 
