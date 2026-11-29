@@ -24,6 +24,7 @@ const SELF_USAGE_SCOPE = "self:usage";
 const SELF_ACCOUNT_QUOTA_SCOPE = "self:account-quota";
 const API_KEY_BYPASS_PROVIDER_QUOTA_SCOPE = "policy:bypass-provider-quota";
 const MANAGEMENT_SCOPE = "manage";
+const MCP_CONNECT_SCOPE = "mcp:connect";
 
 export type AccessEditorTab =
   "general" | "models" | "combos" | "connections" | "limits" | "behaviour";
@@ -36,6 +37,7 @@ function mergeApiKeyPermissionScopes(
   currentScopes: readonly string[] | null | undefined,
   options: {
     manageEnabled: boolean;
+    mcpConnectEnabled?: boolean;
     selfUsageEnabled: boolean;
     selfAccountQuotaEnabled: boolean;
     bypassProviderQuotaPolicyEnabled: boolean;
@@ -43,6 +45,7 @@ function mergeApiKeyPermissionScopes(
 ): string[] {
   const scopes = new Set<string>();
   if (options.manageEnabled) scopes.add(MANAGEMENT_SCOPE);
+  if (options.mcpConnectEnabled) scopes.add(MCP_CONNECT_SCOPE);
   if (options.selfUsageEnabled) scopes.add(SELF_USAGE_SCOPE);
   if (options.selfUsageEnabled && options.selfAccountQuotaEnabled) {
     scopes.add(SELF_ACCOUNT_QUOTA_SCOPE);
@@ -54,6 +57,7 @@ function mergeApiKeyPermissionScopes(
     if (
       typeof s === "string" &&
       s !== MANAGEMENT_SCOPE &&
+      s !== MCP_CONNECT_SCOPE &&
       s !== SELF_USAGE_SCOPE &&
       s !== SELF_ACCOUNT_QUOTA_SCOPE &&
       s !== API_KEY_BYPASS_PROVIDER_QUOTA_SCOPE
@@ -182,6 +186,7 @@ export interface PolicyEditorFormState {
   isActive: boolean;
   isBanned: boolean;
   manageEnabled: boolean;
+  mcpConnectEnabled: boolean;
   selfUsageEnabled: boolean;
   selfAccountQuotaEnabled: boolean;
   bypassProviderQuotaPolicyEnabled: boolean;
@@ -341,6 +346,7 @@ function readGeneralForm(
   | "isActive"
   | "isBanned"
   | "manageEnabled"
+  | "mcpConnectEnabled"
   | "selfUsageEnabled"
   | "selfAccountQuotaEnabled"
   | "bypassProviderQuotaPolicyEnabled"
@@ -356,11 +362,13 @@ function readGeneralForm(
   const allowAllEndpoints = allowedEndpoints.length === 0;
   const scopes = Array.isArray(key.scopes) ? key.scopes : [];
   const manageEnabled = scopes.includes("manage");
+  const mcpConnectEnabled = scopes.includes(MCP_CONNECT_SCOPE);
   const selfUsageEnabled = scopes.includes(SELF_USAGE_SCOPE);
   const selfAccountQuotaEnabled = scopes.includes(SELF_ACCOUNT_QUOTA_SCOPE);
   const bypassProviderQuotaPolicyEnabled = hasProviderQuotaBypassScope(scopes);
   const managedScopeSet = new Set([
     "manage",
+    MCP_CONNECT_SCOPE,
     SELF_USAGE_SCOPE,
     SELF_ACCOUNT_QUOTA_SCOPE,
     API_KEY_BYPASS_PROVIDER_QUOTA_SCOPE,
@@ -370,6 +378,7 @@ function readGeneralForm(
     isActive: key.isActive !== false,
     isBanned: key.isBanned === true,
     manageEnabled,
+    mcpConnectEnabled,
     selfUsageEnabled,
     selfAccountQuotaEnabled,
     bypassProviderQuotaPolicyEnabled,
@@ -750,6 +759,7 @@ function writePermissionsPolicy(
 ): Pick<KeyTemplatePolicy["key"], "ipAllowlist" | "scopes" | "proxyId" | "allowedEndpoints"> {
   const scopes = mergeApiKeyPermissionScopes(state.extraScopes, {
     manageEnabled: state.manageEnabled,
+    mcpConnectEnabled: state.mcpConnectEnabled,
     selfUsageEnabled: state.selfUsageEnabled,
     selfAccountQuotaEnabled: state.selfAccountQuotaEnabled,
     bypassProviderQuotaPolicyEnabled: state.bypassProviderQuotaPolicyEnabled,

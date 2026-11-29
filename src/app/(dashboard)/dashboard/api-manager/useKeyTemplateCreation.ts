@@ -119,6 +119,7 @@ function useCreatePolicyValidation(
 function useCreateDraftValues() {
   const [newKeyName, setNewKeyName] = useState("");
   const [newKeyManageEnabled, setNewKeyManageEnabled] = useState(false);
+  const [newKeyMcpConnectEnabled, setNewKeyMcpConnectEnabled] = useState(false);
   const [newKeySelfUsageEnabled, setNewKeySelfUsageEnabled] = useState(true);
   const [newKeyAccountQuotaEnabled, setNewKeyAccountQuotaEnabled] = useState(false);
   const [newKeyAllowUsageCommand, setNewKeyAllowUsageCommand] = useState(false);
@@ -158,6 +159,8 @@ function useCreateDraftValues() {
     setNewKeyName,
     newKeyManageEnabled,
     setNewKeyManageEnabled,
+    newKeyMcpConnectEnabled,
+    setNewKeyMcpConnectEnabled,
     newKeySelfUsageEnabled,
     setNewKeySelfUsageEnabled,
     newKeyAccountQuotaEnabled,
@@ -194,6 +197,7 @@ function useCreatePolicyDraft() {
   const {
     setNewKeyName,
     setNewKeyManageEnabled,
+    setNewKeyMcpConnectEnabled,
     setNewKeySelfUsageEnabled,
     setNewKeyAccountQuotaEnabled,
     setNewKeyAllowUsageCommand,
@@ -218,6 +222,7 @@ function useCreatePolicyDraft() {
       setCreateKeyRefIssues(clearFieldValidationIssues);
       setCreateKeyFormState(nextFormState);
       setNewKeyManageEnabled(nextFormState.manageEnabled);
+      setNewKeyMcpConnectEnabled(nextFormState.mcpConnectEnabled);
       setNewKeySelfUsageEnabled(nextFormState.selfUsageEnabled);
       setNewKeyAccountQuotaEnabled(nextFormState.selfAccountQuotaEnabled);
       setNewKeyAllowUsageCommand(nextFormState.allowUsageCommand);
@@ -228,6 +233,7 @@ function useCreatePolicyDraft() {
       setNewKeyAccountQuotaEnabled,
       setNewKeyAllowUsageCommand,
       setNewKeyManageEnabled,
+      setNewKeyMcpConnectEnabled,
       setNewKeySelfUsageEnabled,
     ]
   );

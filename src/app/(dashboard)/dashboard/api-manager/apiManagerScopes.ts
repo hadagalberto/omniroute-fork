@@ -1,10 +1,14 @@
 import { SELF_ACCOUNT_QUOTA_SCOPE, SELF_USAGE_SCOPE } from "@/shared/constants/selfServiceScopes";
 import { API_KEY_BYPASS_PROVIDER_QUOTA_SCOPE } from "@/shared/constants/apiKeyPolicyScopes";
 
+import { MCP_CONNECT_SCOPE } from "@/shared/constants/managementScopes";
+import { MCP_SCOPE_LIST } from "@/shared/constants/mcpScopes";
+
 const MANAGEMENT_SCOPE = "manage";
 
 export interface CreateScopeOptions {
   manageEnabled: boolean;
+  mcpConnectEnabled?: boolean;
   selfUsageEnabled?: boolean;
   selfAccountQuotaEnabled?: boolean;
   bypassProviderQuotaPolicyEnabled?: boolean;
@@ -12,6 +16,10 @@ export interface CreateScopeOptions {
 
 export interface PermissionScopeOptions {
   manageEnabled: boolean;
+  /** Remote MCP access (`mcp:connect`). Omitted = leave the scope untouched. */
+  mcpConnectEnabled?: boolean;
+  /** MCP tool scopes (`execute:search`, `generate:images`, ...). Omitted = untouched. */
+  mcpToolScopes?: readonly string[];
   selfUsageEnabled: boolean;
   selfAccountQuotaEnabled: boolean;
   bypassProviderQuotaPolicyEnabled: boolean;
@@ -21,6 +29,7 @@ export function buildApiKeyCreateScopes(options: CreateScopeOptions): string[] {
   const scopes: string[] = [];
   const selfUsageEnabled = options.selfUsageEnabled ?? true;
   if (options.manageEnabled) scopes.push(MANAGEMENT_SCOPE);
+  if (options.mcpConnectEnabled) scopes.push(MCP_CONNECT_SCOPE);
   if (selfUsageEnabled) scopes.push(SELF_USAGE_SCOPE);
   if (selfUsageEnabled && options.selfAccountQuotaEnabled === true) {
     scopes.push(SELF_ACCOUNT_QUOTA_SCOPE);
@@ -38,6 +47,9 @@ export function mergeApiKeyPermissionScopes(
   const scopes = new Set((currentScopes ?? []).filter((scope) => typeof scope === "string"));
 
   setScope(scopes, MANAGEMENT_SCOPE, options.manageEnabled);
+  if (options.mcpConnectEnabled !== undefined) {
+    setScope(scopes, MCP_CONNECT_SCOPE, options.mcpConnectEnabled);
+  }
   setScope(scopes, SELF_USAGE_SCOPE, options.selfUsageEnabled);
   setScope(
     scopes,
@@ -45,6 +57,13 @@ export function mergeApiKeyPermissionScopes(
     options.selfUsageEnabled && options.selfAccountQuotaEnabled
   );
   setScope(scopes, API_KEY_BYPASS_PROVIDER_QUOTA_SCOPE, options.bypassProviderQuotaPolicyEnabled);
+
+  if (options.mcpToolScopes !== undefined) {
+    for (const scope of MCP_SCOPE_LIST) scopes.delete(scope);
+    for (const scope of options.mcpToolScopes) {
+      if ((MCP_SCOPE_LIST as readonly string[]).includes(scope)) scopes.add(scope);
+    }
+  }
 
   return [...scopes];
 }

@@ -174,6 +174,8 @@ const unrestrictedState: ApiKeyAccessFormState = {
   scheduleTz: LOCAL_TZ,
   rateLimits: [],
   manageEnabled: true,
+  mcpConnectEnabled: false,
+  mcpToolScopes: [],
   selfUsageEnabled: true,
   selfAccountQuotaEnabled: false,
   bypassProviderQuotaPolicyEnabled: false,
