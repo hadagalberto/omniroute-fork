@@ -11,7 +11,6 @@
 import { logToolCall } from "../audit.ts";
 import { toSafeMcpErrorMessage } from "../errorMessage.ts";
 import { omniRouteFetch } from "../internalFetch.ts";
-import { handleListModelsCatalog } from "./inferenceTools.ts";
 
 /** Image generation can take minutes on some providers; the default hop timeout is too short. */
 const IMAGE_TIMEOUT_MS = 180_000;
@@ -96,6 +95,43 @@ function dropUndefined<T extends Record<string, unknown>>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
+/** Upper bound for an image downloaded to be inlined as base64. */
+const MAX_INLINE_IMAGE_BYTES = 12 * 1024 * 1024;
+const INLINE_FETCH_TIMEOUT_MS = 30_000;
+
+/**
+ * Some providers answer with a hosted `url` instead of `b64_json` (and the OpenAI gpt-image
+ * family rejects `response_format`, so it cannot be forced). Download those images so the MCP
+ * client always receives native image blocks. Failures keep the url (surfaced as a text note).
+ */
+export async function inlineRemoteImages(result: unknown): Promise<unknown> {
+  const record = (result && typeof result === "object" ? result : null) as Record<
+    string,
+    unknown
+  > | null;
+  if (!record || !Array.isArray(record.data)) return result;
+  const data = await Promise.all(
+    (record.data as unknown[]).map(async (raw) => {
+      const item = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      if (item.b64_json || typeof item.url !== "string" || !/^https:\/\//i.test(item.url)) {
+        return raw;
+      }
+      try {
+        const res = await fetch(item.url, { signal: AbortSignal.timeout(INLINE_FETCH_TIMEOUT_MS) });
+        if (!res.ok) return raw;
+        const declared = Number(res.headers.get("content-length") || 0);
+        if (declared > MAX_INLINE_IMAGE_BYTES) return raw;
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length === 0 || buf.length > MAX_INLINE_IMAGE_BYTES) return raw;
+        return { ...item, b64_json: buf.toString("base64"), url: undefined };
+      } catch {
+        return raw;
+      }
+    })
+  );
+  return { ...record, data };
+}
+
 async function runImageTool(
   toolName: string,
   path: string,
@@ -110,7 +146,7 @@ async function runImageTool(
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
     });
-    const content = imageResponseToContent(result, model);
+    const content = imageResponseToContent(await inlineRemoteImages(result), model);
     // Audit the shape, never the (potentially multi-MB) base64 payload.
     await logToolCall(
       toolName,
@@ -141,7 +177,6 @@ export async function handleGenerateImage(args: GenerateImageArgs) {
     ...(extra ?? {}),
     ...rest,
     n: args.n ?? 1,
-    response_format: "b64_json",
   });
   return runImageTool("omniroute_generate_image", "/v1/images/generations", args, body, args.model);
 }
@@ -154,11 +189,49 @@ export async function handleEditImage(args: EditImageArgs) {
     images: images.map((image_url) => ({ image_url })),
     mask,
     n: args.n ?? 1,
-    response_format: "b64_json",
   });
   return runImageTool("omniroute_edit_image", "/v1/images/edits", args, body, args.model);
 }
 
-export async function handleListImageModels(args: { provider?: string; query?: string }) {
-  return handleListModelsCatalog({ provider: args.provider, capability: "image" });
+/**
+ * Lists image models from `/v1/models` (the same list any API key sees), which tags image
+ * models with `type: "image"` / `output_modalities: ["image"]`. The management catalog behind
+ * omniroute_list_models_catalog needs a management scope, so it is useless for a remote key
+ * that only holds MCP scopes.
+ */
+export async function handleListImageModels(args: { provider?: string }) {
+  const start = Date.now();
+  try {
+    const result = (await omniRouteFetch("/v1/models", { method: "GET" })) as {
+      data?: Array<Record<string, unknown>>;
+    };
+    const provider = args.provider?.trim().toLowerCase();
+    const models = (Array.isArray(result?.data) ? result.data : [])
+      .filter((m) => {
+        const id = typeof m.id === "string" ? m.id : "";
+        const out = Array.isArray(m.output_modalities) ? m.output_modalities : [];
+        const isImage = m.type === "image" || out.includes("image");
+        return isImage && (!provider || id.toLowerCase().startsWith(`${provider}/`));
+      })
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        owned_by: m.owned_by,
+        supported_sizes: m.supported_sizes,
+        pricing: m.pricing,
+      }));
+    await logToolCall(
+      "omniroute_list_image_models",
+      args,
+      { modelCount: models.length },
+      Date.now() - start,
+      true
+    );
+    const payload = { models, source: "v1_models" };
+    return { content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }] };
+  } catch (err) {
+    const msg = toSafeMcpErrorMessage(err);
+    await logToolCall("omniroute_list_image_models", args, null, Date.now() - start, false, msg);
+    return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+  }
 }

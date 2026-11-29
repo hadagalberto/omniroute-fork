@@ -11,6 +11,7 @@ import { MCP_TOOL_SCOPES, MCP_SCOPE_LIST } from "../../src/shared/constants/mcpS
 import {
   handleEditImage,
   handleGenerateImage,
+  handleListImageModels,
   imageResponseToContent,
   sniffImageMime,
 } from "../../open-sse/mcp-server/tools/imageTools.ts";
@@ -96,7 +97,8 @@ test("handleGenerateImage / handleEditImage hit the images endpoints and return 
     assert.equal(gen.isError, undefined);
     assert.ok(gen.content.some((c) => c.type === "image"));
     assert.match(calls[0].url, /\/v1\/images\/generations$/);
-    assert.equal(calls[0].body.response_format, "b64_json");
+    // gpt-image-* rejects response_format, so the tool must not force it.
+    assert.equal("response_format" in calls[0].body, false);
     assert.equal(calls[0].body.prompt, "cat");
 
     const edit = await handleEditImage({
@@ -107,6 +109,56 @@ test("handleGenerateImage / handleEditImage hit the images endpoints and return 
     assert.ok(edit.content.some((c) => c.type === "image"));
     assert.match(calls[1].url, /\/v1\/images\/edits$/);
     assert.deepEqual(calls[1].body.images, [{ image_url: `data:image/png;base64,${PNG_B64}` }]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("handleGenerateImage inlines a hosted url as a base64 image block", async () => {
+  const realFetch = globalThis.fetch;
+  const png = Buffer.from(PNG_B64, "base64");
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    if (String(url) === "https://cdn.test/a.png") {
+      return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
+    }
+    return new Response(JSON.stringify({ data: [{ url: "https://cdn.test/a.png" }] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  try {
+    const res = await handleGenerateImage({ prompt: "x", model: "openai/dall-e-3", n: 1 });
+    assert.equal(res.isError, undefined);
+    const img = res.content.find((c) => c.type === "image") as { data: string } | undefined;
+    assert.equal(img?.data, PNG_B64);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("handleListImageModels returns only image models from /v1/models", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        data: [
+          { id: "openai/gpt-image-1-mini", type: "image", supported_sizes: ["1024x1024"] },
+          { id: "openrouter/google/gemini-3.1-flash-image", output_modalities: ["image"] },
+          { id: "openai/gpt-5", type: "chat", output_modalities: ["text"] },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    )) as typeof fetch;
+  try {
+    const all = await handleListImageModels({});
+    const parsed = JSON.parse((all.content[0] as { text: string }).text);
+    assert.deepEqual(
+      parsed.models.map((m: { id: string }) => m.id),
+      ["openai/gpt-image-1-mini", "openrouter/google/gemini-3.1-flash-image"]
+    );
+    const onlyOpenAi = await handleListImageModels({ provider: "openai" });
+    const filtered = JSON.parse((onlyOpenAi.content[0] as { text: string }).text);
+    assert.equal(filtered.models.length, 1);
   } finally {
     globalThis.fetch = realFetch;
   }
